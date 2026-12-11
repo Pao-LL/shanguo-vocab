@@ -65,3 +65,9 @@ button { border: 0; background: none; font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+.ipa { font-family: "Segoe UI", "Segoe UI Symbol", "Noto Sans", sans-serif; }
+.sense-main { color: #111318; font-weight: 560; }
+.sense-main .pos { font-weight: 400; font-size: 0.82em; color: #5B6570; margin-right: 0.45em; }
+.root-body { color: #3D474C; font-weight: 400; }
+.root-formula { font-weight: 600; color: #0D9488; }
+.anchor-body { color: #5C676C; background: #E8F8F5; border-left: 2px solid #2DD4BF; border-radius: 8px; padding: 8px 12px; }

@@ -1,5 +1,7 @@
 import { ArrowLeft, BookOpen, Star } from "lucide-react"
 import type { Book, Word } from "./types"
+import type { HandbookNote } from "./handbook"
+import { WordDetail } from "./WordDetail"
 import type { RateKey } from "./fsrs"
 import { playPronunciation } from "./audio"
 import { highlightPhrase } from "./highlight"
@@ -23,6 +25,7 @@ export function ReviewCard({
   word,
   revealed,
   starred,
+  note,
   onBack,
   onBook,
   onReveal,
@@ -34,6 +37,7 @@ export function ReviewCard({
   word: Word | null
   revealed: boolean
   starred: boolean
+  note?: HandbookNote
   onBack: () => void
   onBook: () => void
   onReveal: () => void
@@ -51,6 +55,7 @@ export function ReviewCard({
       </div>
     )
   }
+  const shown = note?.word || word.word
   const [first, ...rest] = word.trans || []
   return (
     <div>
@@ -72,11 +77,11 @@ export function ReviewCard({
             <Star size={18} fill={starred ? "#2DD4BF" : "none"} />
           </button>
         </div>
-        <h2 className="mt-6 font-serif text-6xl md:text-7xl leading-none">{word.word}</h2>
-        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-mute">
+        <h2 className="mt-6 font-serif text-6xl md:text-7xl leading-none">{shown}</h2>
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-mute ipa">
           <span>英 /{word.phonetic0}/</span>
           <span>美 /{word.phonetic1}/</span>
-          <Speak word={word.word} />
+          <Speak word={shown} />
         </div>
         {!revealed ? (
           <div className="mt-12">
@@ -84,29 +89,12 @@ export function ReviewCard({
           </div>
         ) : (
           <>
-            <div className="mt-10 pt-8 border-t border-line space-y-6">
-              {first ? (
-                <p className="text-[18px] leading-8">
-                  <span className="text-mute mr-2">常见义</span>
-                  {first.pos ? <span className="text-mute mr-2">{first.pos}</span> : null}
-                  {first.cn}
-                </p>
-              ) : null}
-              {rest.length > 0 ? (
-                <ul className="space-y-2">
-                  {rest.map((sense, i) => (
-                    <li key={i} className="text-[18px] leading-8">
-                      <span className="mr-2" style={{ color: "#0F766E" }}>其他义</span>
-                      {sense.pos ? <span className="text-mute mr-2">{sense.pos}</span> : null}
-                      {sense.cn}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+            <div className="mt-10 pt-8 border-t border-line">
+              <WordDetail word={word} note={note} />
             </div>
             {word.sentences?.[0] ? (
               <section className="mt-8">
-                <p className="font-serif text-[22px] leading-8">{highlightPhrase(word.sentences[0].c, word.word)}</p>
+                <p className="font-serif text-[22px] leading-8">{highlightPhrase(word.sentences[0].c, shown)}</p>
                 <p className="text-mute mt-1 leading-7">{word.sentences[0].cn}</p>
               </section>
             ) : null}

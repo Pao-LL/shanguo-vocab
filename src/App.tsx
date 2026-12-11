@@ -5,6 +5,9 @@ import { playPronunciation } from "./audio"
 import { highlightPhrase } from "./highlight"
 import { isDue, RATE, rateWord, soonAgain, type RateKey } from "./fsrs"
 import { ReviewCard } from "./ReviewCard"
+import { FlipCard } from "./FlipCard"
+import { headword, noteFor, type HandbookFile } from "./handbook"
+import { WordDetail } from "./WordDetail"
 
 const LS_KEY = "shanguo-vocab-state-v2"
 const PAGE_SIZES: PageSize[] = [5, 10, 20]
@@ -130,6 +133,7 @@ function Pager({
 
 export default function App() {
   const [words, setWords] = useState<Word[] | null>(null)
+  const [handbook, setHandbook] = useState<HandbookFile | null>(null)
   const [state, setState] = useState<AppState>(emptyState)
   const [openId, setOpenId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>("library")
@@ -151,6 +155,7 @@ export default function App() {
       setWords(await r.json())
     }
     loadWords().catch(() => setWords([]))
+    fetch("./dicts/handbook.json").then((r) => r.json()).then(setHandbook).catch(() => setHandbook(null))
     loadState().then(setState)
   }, [])
 
@@ -298,7 +303,8 @@ export default function App() {
             books={state.books}
             words={words}
             favCount={state.favorites.length}
-            favWord={favBook && favBook.order.length ? words[favBook.order[favBook.cursor]]?.word : ""}
+            favWord={favBook && favBook.order.length ? headword(words[favBook.order[favBook.cursor]]?.word || "", handbook) : ""}
+            handbook={handbook}
             onCreate={createBook}
             onOpen={(id, nextMode) => {
               setOpenId(id)
@@ -323,6 +329,7 @@ export default function App() {
             pageCount={pageCount}
             pageWords={pageWords}
             favSet={favSet}
+            handbook={handbook}
             onBack={() => {
               setOpenId(null)
               setMode("library")
@@ -336,10 +343,12 @@ export default function App() {
             onToggleFav={toggleFav}
           />
         ) : mode === "card" ? (
-          <CardView
+          <FlipCard
             book={book}
+            index={Math.min(book.cursor, Math.max(total - 1, 0))}
             total={total}
             word={currentWord}
+            note={currentWord ? noteFor(currentWord.word, handbook) : undefined}
             starred={!!currentWord && favSet.has(currentWord.word)}
             onBack={() => {
               setOpenId(null)
@@ -355,6 +364,7 @@ export default function App() {
             book={book}
             left={queue.length}
             word={words.find((item) => item.word === queue[0]) ?? null}
+            note={queue[0] ? noteFor(queue[0], handbook) : undefined}
             revealed={revealed}
             starred={!!queue[0] && favSet.has(queue[0])}
             onBack={() => {
@@ -377,6 +387,7 @@ function Library({
   words,
   favCount,
   favWord,
+  handbook,
   onCreate,
   onOpen,
   onDelete,
@@ -390,6 +401,7 @@ function Library({
   words: Word[]
   favCount: number
   favWord: string
+  handbook: HandbookFile | null
   onCreate: () => void
   onOpen: (id: string, mode: Mode) => void
   onDelete: (id: string) => void
@@ -466,7 +478,7 @@ function Library({
                       <h2 className="font-serif text-3xl">{b.name}</h2>
                     )}
                     <p className="mt-3 text-sm text-mute">第 {b.cursor + 1} / {words.length}</p>
-                    <p className="font-serif text-[28px] mt-1 leading-none">{cur?.word ?? "—"}</p>
+                    <p className="font-serif text-[28px] mt-1 leading-none">{cur ? headword(cur.word, handbook) : "—"}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" aria-label="重命名" className="icon-btn" onClick={() => { setRenameId(b.id); setRenameVal(b.name) }}>
@@ -505,6 +517,7 @@ function BookView({
   pageCount,
   pageWords,
   favSet,
+  handbook,
   onBack,
   onCards,
   onReview,
@@ -520,6 +533,7 @@ function BookView({
   pageCount: number
   pageWords: { pos: number; word: Word }[]
   favSet: Set<string>
+  handbook: HandbookFile | null
   onBack: () => void
   onCards: () => void
   onReview: () => void
@@ -581,19 +595,19 @@ function BookView({
                   >
                     <span className="w-8 shrink-0 text-mute tabular-nums text-sm pt-2">{pos + 1}</span>
                     <div className="w-[200px] shrink-0">
-                      <div className="font-serif text-[32px] leading-none">{word.word}</div>
-                      <div className="text-mute text-sm mt-3 leading-6">
+                      <div className="font-serif text-[32px] leading-none">{headword(word.word, handbook)}</div>
+                      <div className="ipa text-mute text-sm mt-3 leading-6">
                         英 /{word.phonetic0}/
                         <br />
                         美 /{word.phonetic1}/
                       </div>
                       <div className="flex items-center -ml-2 mt-2">
-                        <Speak word={word.word} />
+                        <Speak word={headword(word.word, handbook)} />
                         <StarBtn on={favSet.has(word.word)} onToggle={() => onToggleFav(word.word)} />
                       </div>
                     </div>
                     <div className="min-w-0 flex-1 pt-1">
-                      <SenseList word={word} />
+                      <WordDetail word={word} note={noteFor(word.word, handbook)} dense />
                     </div>
                   </div>
                 </li>

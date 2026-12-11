@@ -1,5 +1,7 @@
 import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Star } from "lucide-react"
 import type { Book, Word } from "./types"
+import type { HandbookNote } from "./handbook"
+import { WordDetail } from "./WordDetail"
 import { playPronunciation } from "./audio"
 import { highlightPhrase } from "./highlight"
 
@@ -9,6 +11,7 @@ export function FlipCard({
   total,
   word,
   starred,
+  note,
   onBack,
   onBook,
   onPrev,
@@ -20,12 +23,14 @@ export function FlipCard({
   total: number
   word: Word | null
   starred: boolean
+  note?: HandbookNote
   onBack: () => void
   onBook: () => void
   onPrev: () => void
   onNext: () => void
   onToggleFav: () => void
 }) {
+  const shown = note?.word || word?.word || ""
   if (!word || total === 0) {
     return (
       <div>
@@ -57,21 +62,16 @@ export function FlipCard({
             <Star size={18} fill={starred ? "#2DD4BF" : "none"} />
           </button>
         </div>
-        <h2 className="mt-6 font-serif text-6xl md:text-7xl leading-none">{word.word}</h2>
-        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-mute">
+        <h2 className="mt-6 font-serif text-6xl md:text-7xl leading-none">{shown}</h2>
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-mute ipa">
           <span>英 /{word.phonetic0}/</span>
           <span>美 /{word.phonetic1}/</span>
-          <button type="button" className="icon-btn" aria-label="英音" onClick={() => playPronunciation(word.word, "uk")}>英</button>
-          <button type="button" className="icon-btn" aria-label="美音" onClick={() => playPronunciation(word.word, "us")}>美</button>
+          <button type="button" className="icon-btn" aria-label="英音" onClick={() => playPronunciation(shown, "uk")}>英</button>
+          <button type="button" className="icon-btn" aria-label="美音" onClick={() => playPronunciation(shown, "us")}>美</button>
         </div>
-        <ul className="mt-10 pt-8 border-t border-line space-y-2">
-          {word.trans.map((sense, i) => (
-            <li key={i} className="text-[18px] leading-8">
-              {sense.pos ? <span className="text-mute mr-2">{sense.pos}</span> : null}
-              {sense.cn}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-10 pt-8 border-t border-line">
+          <WordDetail word={word} note={note} />
+        </div>
         {word.sentences?.[0] ? (
           <section className="mt-8">
             <p className="font-serif text-[22px] leading-8">{highlightPhrase(word.sentences[0].c, word.word)}</p>
