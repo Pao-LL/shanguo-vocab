@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Layers, Pencil, Plus, Star, Trash2, Volume2 } from "lucide-react"
+import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Layers, Pencil, Plus, Repeat, Star, Trash2, Volume2 } from "lucide-react"
 import type { AppState, Book, PageSize, Word } from "./types"
 import { playPronunciation } from "./audio"
 import { highlightPhrase } from "./highlight"
+import { isDue, RATE, rateWord, soonAgain, type RateKey } from "./fsrs"
+import { ReviewCard } from "./ReviewCard"
 
 const LS_KEY = "shanguo-vocab-state-v2"
 const PAGE_SIZES: PageSize[] = [5, 10, 20]
 const FAV_ID = "__fav"
 
-type Mode = "library" | "book" | "card"
+type Mode = "library" | "book" | "card" | "review"
 
-const emptyState = (): AppState => ({ books: [], favorites: [], favCursor: 0, favPageSize: 10 })
+const emptyState = (): AppState => ({ books: [], favorites: [], favCursor: 0, favPageSize: 10, cards: {} })
 
 function shuffleIndices(n: number) {
   const arr = Array.from({ length: n }, (_, i) => i)
@@ -26,7 +28,7 @@ function uid() {
 }
 
 async function loadState(): Promise<AppState> {
-  if (window.vocabStore?.loadState) return window.vocabStore.loadState()
+  if (window.vocabStore?.loadState) { const remote = await window.vocabStore.loadState(); return { ...emptyState(), ...remote, cards: remote.cards || {} } }
   try {
     const raw = localStorage.getItem(LS_KEY)
     if (!raw) {
@@ -40,6 +42,7 @@ async function loadState(): Promise<AppState> {
       favorites: data.favorites || [],
       favCursor: data.favCursor || 0,
       favPageSize: data.favPageSize || 10,
+      cards: data.cards || {},
     }
   } catch {
     return emptyState()
@@ -232,6 +235,44 @@ export default function App() {
     patchBook(book.id, { cursor: Math.min(Math.max(0, nextCursor), total - 1) })
   }
 
+  const [queue, setQueue] = useState<string[]>([])
+  const [revealed, setRevealed] = useState(false)
+
+  useEffect(() => {
+    if (mode !== "review" || !book || !words) return
+    const due = book.order
+      .map((idx) => words[idx]?.word)
+      .filter((word): word is string => !!word && isDue(state.cards?.[word]))
+    setQueue(due)
+    setRevealed(false)
+  }, [mode, openId, words])
+
+  async function grade(key: RateKey) {
+    const current = queue[0]
+    if (!current) return
+    const stored = await rateWord(state.cards?.[current], RATE[key])
+    setState((prev) => {
+      const next = { ...prev, cards: { ...(prev.cards || {}), [current]: stored } }
+      void saveState(next)
+      return next
+    })
+    setQueue((q) => {
+      const rest = q[0] === current ? q.slice(1) : q.filter((item) => item !== current)
+      return soonAgain(stored) ? [...rest, current] : rest
+    })
+    setRevealed(false)
+  }
+
+  useEffect(() => {
+    if (mode !== "review" || !revealed) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "1") void grade("again")
+      if (e.key === "2") void grade("hard")
+      if (e.key === "3") void grade("good")
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [mode, revealed, queue[0]])
   const currentWord = book && words && total > 0 ? words[book.order[Math.min(book.cursor, total - 1)]] : null
 
   useEffect(() => {
@@ -287,13 +328,14 @@ export default function App() {
               setMode("library")
             }}
             onCards={() => setMode("card")}
+            onReview={() => setMode("review")}
             onPageSize={(pageSize) => patchBook(book.id, { pageSize })}
             onPrevPage={() => goCursor(Math.max(0, (pageIndex - 1) * book.pageSize))}
             onNextPage={() => goCursor(Math.min(total - 1, (pageIndex + 1) * book.pageSize))}
             onSelect={(pos) => goCursor(pos)}
             onToggleFav={toggleFav}
           />
-        ) : (
+        ) : mode === "card" ? (
           <CardView
             book={book}
             total={total}
@@ -307,6 +349,22 @@ export default function App() {
             onPrev={() => goCursor((book.cursor ?? 0) - 1)}
             onNext={() => goCursor((book.cursor ?? 0) + 1)}
             onToggleFav={() => currentWord && toggleFav(currentWord.word)}
+          />
+        ) : (
+          <ReviewCard
+            book={book}
+            left={queue.length}
+            word={words.find((item) => item.word === queue[0]) ?? null}
+            revealed={revealed}
+            starred={!!queue[0] && favSet.has(queue[0])}
+            onBack={() => {
+              setOpenId(null)
+              setMode("library")
+            }}
+            onBook={() => setMode("book")}
+            onReveal={() => setRevealed(true)}
+            onRate={(key) => void grade(key)}
+            onToggleFav={() => queue[0] && toggleFav(queue[0])}
           />
         )}
       </div>
@@ -370,6 +428,10 @@ function Library({
             <Layers size={16} />
             卡片
           </button>
+          <button type="button" className="solid-btn" disabled={favCount === 0} onClick={() => onOpen(FAV_ID, "review")}>
+            <Repeat size={16} />
+            复习
+          </button>
         </div>
       </section>
 
@@ -421,6 +483,10 @@ function Library({
                       <Layers size={16} />
                       卡片
                     </button>
+                    <button type="button" onClick={() => onOpen(b.id, "review")} className="solid-btn">
+                      <Repeat size={16} />
+                      复习
+                    </button>
                   </div>
                 </div>
               </li>
@@ -441,6 +507,7 @@ function BookView({
   favSet,
   onBack,
   onCards,
+  onReview,
   onPageSize,
   onPrevPage,
   onNextPage,
@@ -455,6 +522,7 @@ function BookView({
   favSet: Set<string>
   onBack: () => void
   onCards: () => void
+  onReview: () => void
   onPageSize: (n: PageSize) => void
   onPrevPage: () => void
   onNextPage: () => void
@@ -471,9 +539,13 @@ function BookView({
         </button>
         <h1 className="font-serif text-3xl">{book.name}</h1>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" onClick={onCards} className="solid-btn" disabled={total === 0}>
+          <button type="button" onClick={onCards} className="ghost-btn" disabled={total === 0}>
             <Layers size={16} />
             卡片
+          </button>
+          <button type="button" onClick={onReview} className="solid-btn" disabled={total === 0}>
+            <Repeat size={16} />
+            复习
           </button>
           <div className="flex overflow-hidden rounded-full border border-line">
             {PAGE_SIZES.map((n) => (

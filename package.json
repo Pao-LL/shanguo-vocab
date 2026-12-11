@@ -30,21 +30,31 @@
   "dependencies": {
     "lucide-react": "^0.563.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "ts-fsrs": "^6.0.1"
   },
   "build": {
     "appId": "com.pll.shanguo",
     "productName": "ShanGuo",
     "asar": false,
-    "extraMetadata": { "type": "commonjs" },
+    "extraMetadata": {
+      "type": "commonjs"
+    },
     "directories": {
       "output": "C:/Users/PLL/ShanGuoDist",
       "buildResources": "build"
     },
-    "files": ["dist/**/*", "electron/**/*", "build/icon.png", "build/icon.ico"],
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "build/icon.ico"
+    ],
     "win": {
       "icon": "build/icon.ico",
-      "target": ["dir"],
+      "target": [
+        "dir"
+      ],
       "artifactName": "ShanGuo-${version}.exe"
     }
   }

@@ -30,7 +30,7 @@ function storePath() {
 }
 
 function emptyState() {
-  return { books: [], favorites: [], favCursor: 0, favPageSize: 10 }
+  return { books: [], favorites: [], favCursor: 0, favPageSize: 10, cards: {} }
 }
 
 async function loadState() {
@@ -42,6 +42,7 @@ async function loadState() {
       favorites: Array.isArray(data.favorites) ? data.favorites : [],
       favCursor: Number(data.favCursor) || 0,
       favPageSize: [5, 10, 20].includes(data.favPageSize) ? data.favPageSize : 10,
+      cards: data.cards && typeof data.cards === 'object' ? data.cards : {},
     }
   } catch {
     return emptyState()
@@ -55,6 +56,7 @@ async function saveState(state) {
     favorites: state.favorites || [],
     favCursor: state.favCursor || 0,
     favPageSize: state.favPageSize || 10,
+    cards: state.cards || {},
   }
   await fsp.writeFile(storePath(), JSON.stringify(next, null, 2), 'utf8')
   return next

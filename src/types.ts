@@ -1,4 +1,6 @@
-export type Sense = { pos: string; cn: string }
+import type { StoredCard } from './fsrs'
+
+export type Sense = { pos: string; cn: string; obscure?: boolean }
 export type Sentence = { c: string; cn: string }
 export type Phrase = { c: string; cn: string }
 export type Syno = { pos: string; cn: string; ws: string[] }
@@ -34,6 +36,7 @@ export type AppState = {
   favorites: string[]
   favCursor: number
   favPageSize: PageSize
+  cards: Record<string, StoredCard>
 }
 
 declare global {
