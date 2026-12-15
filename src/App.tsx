@@ -7,7 +7,8 @@ import { isDue, RATE, rateWord, soonAgain, type RateKey } from "./fsrs"
 import { ReviewCard } from "./ReviewCard"
 import { FlipCard } from "./FlipCard"
 import { headword, noteFor, type HandbookFile } from "./handbook"
-import { WordDetail } from "./WordDetail"
+import { GlossMarks, WordDetail } from "./WordDetail"
+import { cleanMarks, type TextMark } from "./marks"
 
 const LS_KEY = "shanguo-vocab-state-v2"
 const PAGE_SIZES: PageSize[] = [5, 10, 20]
@@ -15,7 +16,7 @@ const FAV_ID = "__fav"
 
 type Mode = "library" | "book" | "card" | "review"
 
-const emptyState = (): AppState => ({ books: [], favorites: [], favCursor: 0, favPageSize: 10, cards: {} })
+const emptyState = (): AppState => ({ books: [], favorites: [], favCursor: 0, favPageSize: 10, cards: {}, marks: {} })
 
 function shuffleIndices(n: number) {
   const arr = Array.from({ length: n }, (_, i) => i)
@@ -31,7 +32,7 @@ function uid() {
 }
 
 async function loadState(): Promise<AppState> {
-  if (window.vocabStore?.loadState) { const remote = await window.vocabStore.loadState(); return { ...emptyState(), ...remote, cards: remote.cards || {} } }
+  if (window.vocabStore?.loadState) { const remote = await window.vocabStore.loadState(); return { ...emptyState(), ...remote, cards: remote.cards || {}, marks: cleanMarks(remote.marks) } }
   try {
     const raw = localStorage.getItem(LS_KEY)
     if (!raw) {
@@ -46,6 +47,7 @@ async function loadState(): Promise<AppState> {
       favCursor: data.favCursor || 0,
       favPageSize: data.favPageSize || 10,
       cards: data.cards || {},
+      marks: cleanMarks(data.marks),
     }
   } catch {
     return emptyState()
@@ -58,13 +60,13 @@ async function saveState(state: AppState) {
   return state
 }
 
-function SenseList({ word, large }: { word: Word; large?: boolean }) {
+function SenseList({ word, marks, onChangeMarks, large }: { word: Word; marks: TextMark[]; onChangeMarks: (next: TextMark[]) => void; large?: boolean }) {
   return (
     <ul className={large ? "space-y-3" : "space-y-1.5"}>
       {word.trans.map((t, i) => (
         <li key={i} className={large ? "text-[18px] leading-8" : "text-[15px] leading-7"}>
           {t.pos ? <span className="text-mute mr-2">{t.pos}</span> : null}
-          <span>{t.cn}</span>
+          <GlossMarks text={t.cn} sense={i} marks={marks} onChange={onChangeMarks} />
         </li>
       ))}
     </ul>
@@ -144,6 +146,13 @@ export default function App() {
     setState(next)
     await saveState(next)
   }, [])
+
+  const setSenseMarks = useCallback((word: string, next: TextMark[]) => {
+    const marks = { ...(state.marks || {}) }
+    if (next.length) marks[word] = next
+    else delete marks[word]
+    void persist({ ...state, marks })
+  }, [persist, state])
 
   useEffect(() => {
     const loadWords = async () => {
@@ -341,6 +350,8 @@ export default function App() {
             onNextPage={() => goCursor(Math.min(total - 1, (pageIndex + 1) * book.pageSize))}
             onSelect={(pos) => goCursor(pos)}
             onToggleFav={toggleFav}
+            marks={state.marks || {}}
+            onChangeMarks={setSenseMarks}
           />
         ) : mode === "card" ? (
           <FlipCard
@@ -358,6 +369,8 @@ export default function App() {
             onPrev={() => goCursor((book.cursor ?? 0) - 1)}
             onNext={() => goCursor((book.cursor ?? 0) + 1)}
             onToggleFav={() => currentWord && toggleFav(currentWord.word)}
+            marks={currentWord ? state.marks?.[currentWord.word] || [] : []}
+            onChangeMarks={(next) => currentWord && setSenseMarks(currentWord.word, next)}
           />
         ) : (
           <ReviewCard
@@ -375,6 +388,8 @@ export default function App() {
             onReveal={() => setRevealed(true)}
             onRate={(key) => void grade(key)}
             onToggleFav={() => queue[0] && toggleFav(queue[0])}
+            marks={queue[0] ? state.marks?.[queue[0]] || [] : []}
+            onChangeMarks={(next) => queue[0] && setSenseMarks(queue[0], next)}
           />
         )}
       </div>
@@ -526,6 +541,8 @@ function BookView({
   onNextPage,
   onSelect,
   onToggleFav,
+  marks,
+  onChangeMarks,
 }: {
   book: Book
   total: number
@@ -542,6 +559,8 @@ function BookView({
   onNextPage: () => void
   onSelect: (pos: number) => void
   onToggleFav: (word: string) => void
+  marks: Record<string, TextMark[]>
+  onChangeMarks: (word: string, next: TextMark[]) => void
 }) {
   const label = total === 0 ? "空" : `${pageIndex + 1} / ${pageCount} · 第 ${Math.min(book.cursor, Math.max(total - 1, 0)) + 1} / ${total}`
   return (
@@ -607,7 +626,7 @@ function BookView({
                       </div>
                     </div>
                     <div className="min-w-0 flex-1 pt-1">
-                      <WordDetail word={word} note={noteFor(word.word, handbook)} dense />
+                      <WordDetail word={word} note={noteFor(word.word, handbook)} dense marks={marks[word.word] || []} onChangeMarks={(next) => onChangeMarks(word.word, next)} />
                     </div>
                   </div>
                 </li>
@@ -679,7 +698,7 @@ function CardView({
           <Speak word={word.word} />
         </div>
         <div className="mt-10 pt-8 border-t border-line">
-          <SenseList word={word} large />
+          <SenseList word={word} large marks={[]} onChangeMarks={() => undefined} />
         </div>
         {word.sentences?.length > 0 && (
           <section className="mt-10 pt-8 border-t border-line">

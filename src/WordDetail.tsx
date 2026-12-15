@@ -1,13 +1,47 @@
-import { type ReactNode } from "react"
+import { useRef, type ReactNode } from "react"
 import type { Word } from "./types"
 import type { HandbookNote } from "./handbook"
+import { addMark, clearCovering, markFromSelection, segments, type TextMark } from "./marks"
 
-function gloss(text: string) {
-  return text
-    .split(/[；;]/)
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join("，")
+export function GlossMarks({ text, sense, marks, onChange }: { text: string; sense: number; marks: TextMark[]; onChange?: (next: TextMark[]) => void }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const dragged = useRef(false)
+  const mine = marks.filter((mark) => mark.sense === sense)
+  const parts = segments(text, mine)
+
+  function remember() {
+    const root = ref.current
+    const sel = window.getSelection()
+    if (!root || !sel || sel.isCollapsed || !onChange) return
+    const range = sel.getRangeAt(0)
+    if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return
+    const before = document.createRange()
+    before.selectNodeContents(root)
+    before.setEnd(range.startContainer, range.startOffset)
+    const mark = markFromSelection(before.toString(), range.toString(), sense)
+    if (!mark || text.slice(mark.start, mark.end) !== mark.quote) return
+    onChange(addMark(marks, mark))
+  }
+
+  return (
+    <span ref={ref} className="sense-text" onMouseDown={() => { dragged.current = false }} onMouseMove={() => { dragged.current = true }} onMouseUp={(e) => { e.stopPropagation(); remember() }} onClick={(e) => e.stopPropagation()}>
+      {parts.map((part) => part.on ? (
+        <span
+          key={part.start}
+          className="sense-mark"
+          onClick={(e) => {
+            e.stopPropagation()
+            if (dragged.current) return
+            onChange?.(clearCovering(marks, sense, part.start, part.end))
+          }}
+        >
+          {part.text}
+        </span>
+      ) : (
+        <span key={part.start}>{part.text}</span>
+      ))}
+    </span>
+  )
 }
 
 function Block({ label, body, children }: { label: string; body: string; children: ReactNode }) {
@@ -33,7 +67,7 @@ function RootLine({ text }: { text: string }) {
   )
 }
 
-export function WordDetail({ word, note, dense }: { word: Word; note?: HandbookNote; dense?: boolean }) {
+export function WordDetail({ word, note, dense, marks = [], onChangeMarks }: { word: Word; note?: HandbookNote; dense?: boolean; marks?: TextMark[]; onChangeMarks?: (next: TextMark[]) => void }) {
   const senses = word.trans || []
   const first = senses[0]
   const rest = senses.slice(1)
@@ -46,7 +80,7 @@ export function WordDetail({ word, note, dense }: { word: Word; note?: HandbookN
       {first ? (
         <Block label="常见义" body={sense}>
           {first.pos ? <span className="pos">{first.pos}</span> : null}
-          <span>{gloss(first.cn)}</span>
+          <GlossMarks text={first.cn} sense={0} marks={marks} onChange={onChangeMarks} />
         </Block>
       ) : null}
       {rest.length > 0 ? (
@@ -54,7 +88,7 @@ export function WordDetail({ word, note, dense }: { word: Word; note?: HandbookN
           {rest.map((senseItem, i) => (
             <p key={i}>
               {senseItem.pos ? <span className="mr-2 text-mute">{senseItem.pos}</span> : null}
-              {gloss(senseItem.cn)}
+              <GlossMarks text={senseItem.cn} sense={i + 1} marks={marks} onChange={onChangeMarks} />
             </p>
           ))}
         </Block>

@@ -1,4 +1,5 @@
 import type { StoredCard } from './fsrs'
+import type { TextMark } from './marks'
 
 export type Sense = { pos: string; cn: string; obscure?: boolean }
 export type Sentence = { c: string; cn: string }
@@ -37,6 +38,7 @@ export type AppState = {
   favCursor: number
   favPageSize: PageSize
   cards: Record<string, StoredCard>
+  marks: Record<string, TextMark[]>
 }
 
 declare global {

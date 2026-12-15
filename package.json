@@ -1,7 +1,7 @@
 {
   "name": "shanguo-vocab",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.6",
   "author": "Pao-LL",
   "description": "ShanGuo word book",
   "type": "module",
@@ -11,7 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
-    "electron:build": "npm run build && electron-builder --win dir"
+    "electron:build": "npm run build && electron-builder --win"
   },
   "devDependencies": {
     "@types/react": "^19.2.5",
@@ -41,7 +41,7 @@
       "type": "commonjs"
     },
     "directories": {
-      "output": "C:/Users/PLL/ShanGuoDist",
+      "output": "F:/脚本/Codex/shanguo-vocab/release",
       "buildResources": "build"
     },
     "files": [
@@ -52,10 +52,18 @@
     ],
     "win": {
       "icon": "build/icon.ico",
-      "target": [
-        "dir"
-      ],
+      "target": ["nsis"],
       "artifactName": "ShanGuo-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "闪过",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
     }
   }
 }

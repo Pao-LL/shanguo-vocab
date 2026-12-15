@@ -31,6 +31,8 @@ export function ReviewCard({
   onReveal,
   onRate,
   onToggleFav,
+  marks = [],
+  onChangeMarks,
 }: {
   book: Book
   left: number
@@ -43,6 +45,8 @@ export function ReviewCard({
   onReveal: () => void
   onRate: (key: RateKey) => void
   onToggleFav: () => void
+  marks?: import('./marks').TextMark[]
+  onChangeMarks?: (next: import('./marks').TextMark[]) => void
 }) {
   if (!word) {
     return (
@@ -90,7 +94,7 @@ export function ReviewCard({
         ) : (
           <>
             <div className="mt-10 pt-8 border-t border-line">
-              <WordDetail word={word} note={note} />
+              <WordDetail word={word} note={note} marks={marks} onChangeMarks={onChangeMarks} />
             </div>
             {word.sentences?.[0] ? (
               <section className="mt-8">

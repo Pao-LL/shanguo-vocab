@@ -66,6 +66,8 @@ button { border: 0; background: none; font: inherit; color: inherit; }
   * { transition: none !important; animation: none !important; }
 }
 .ipa { font-family: "Segoe UI", "Segoe UI Symbol", "Noto Sans", sans-serif; }
+.sense-text { user-select: text; cursor: text; }
+.sense-mark { cursor: pointer; background: #ffe566; color: inherit; border-radius: 2px; box-shadow: none; }
 .sense-main { color: #111318; font-weight: 560; }
 .sense-main .pos { font-weight: 400; font-size: 0.82em; color: #5B6570; margin-right: 0.45em; }
 .root-body { color: #3D474C; font-weight: 400; }
