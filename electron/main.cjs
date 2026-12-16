@@ -29,8 +29,18 @@ function storePath() {
   return path.join(app.getPath('userData'), 'books.json')
 }
 
+
+function cleanRemarks(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out = {}
+  for (const [word, text] of Object.entries(raw)) {
+    if (typeof text === 'string' && text.length) out[word] = text
+  }
+  return out
+}
+
 function emptyState() {
-  return { books: [], favorites: [], favCursor: 0, favPageSize: 10, cards: {}, marks: {} }
+  return { books: [], favorites: [], favCursor: 0, favPageSize: 10, cards: {}, marks: {}, remarks: {} }
 }
 
 async function loadState() {
@@ -44,6 +54,7 @@ async function loadState() {
       favPageSize: [5, 10, 20].includes(data.favPageSize) ? data.favPageSize : 10,
       cards: data.cards && typeof data.cards === 'object' ? data.cards : {},
       marks: data.marks && typeof data.marks === 'object' && !Array.isArray(data.marks) ? data.marks : {},
+      remarks: cleanRemarks(data.remarks),
     }
   } catch {
     return emptyState()
@@ -59,6 +70,7 @@ async function saveState(state) {
     favPageSize: state.favPageSize || 10,
     cards: state.cards || {},
     marks: state.marks || {},
+    remarks: cleanRemarks(state.remarks),
   }
   await fsp.writeFile(storePath(), JSON.stringify(next, null, 2), 'utf8')
   return next

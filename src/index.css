@@ -73,3 +73,15 @@ button { border: 0; background: none; font: inherit; color: inherit; }
 .root-body { color: #3D474C; font-weight: 400; }
 .root-formula { font-weight: 600; color: #0D9488; }
 .anchor-body { color: #5C676C; background: #E8F8F5; border-left: 2px solid #2DD4BF; border-radius: 8px; padding: 8px 12px; }
+
+.remark-line {
+  margin-top: 4px !important;
+  margin-bottom: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+}
+.remark-line + * { margin-top: 4px !important; }
+.remark-label { margin-right: 0.4em; color: #5B6570; }
+.remark-text { color: #111318; background: #ffe566; border-radius: 2px; outline: none; caret-color: #111318; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.remark-text:empty { background: transparent; padding-right: 0.6em; }

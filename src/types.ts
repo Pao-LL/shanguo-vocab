@@ -39,6 +39,7 @@ export type AppState = {
   favPageSize: PageSize
   cards: Record<string, StoredCard>
   marks: Record<string, TextMark[]>
+  remarks: Record<string, string>
 }
 
 declare global {

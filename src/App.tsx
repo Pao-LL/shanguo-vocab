@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Layers, Pencil, Plus, Repeat, Star, Trash2, Volume2 } from "lucide-react"
 import type { AppState, Book, PageSize, Word } from "./types"
 import { playPronunciation } from "./audio"
@@ -16,7 +16,7 @@ const FAV_ID = "__fav"
 
 type Mode = "library" | "book" | "card" | "review"
 
-const emptyState = (): AppState => ({ books: [], favorites: [], favCursor: 0, favPageSize: 10, cards: {}, marks: {} })
+const emptyState = (): AppState => ({ books: [], favorites: [], favCursor: 0, favPageSize: 10, cards: {}, marks: {}, remarks: {} })
 
 function shuffleIndices(n: number) {
   const arr = Array.from({ length: n }, (_, i) => i)
@@ -31,8 +31,17 @@ function uid() {
   return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
 
+function cleanRemarks(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {}
+  const out: Record<string, string> = {}
+  for (const [word, text] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof text === "string" && text.length) out[word] = text
+  }
+  return out
+}
+
 async function loadState(): Promise<AppState> {
-  if (window.vocabStore?.loadState) { const remote = await window.vocabStore.loadState(); return { ...emptyState(), ...remote, cards: remote.cards || {}, marks: cleanMarks(remote.marks) } }
+  if (window.vocabStore?.loadState) { const remote = await window.vocabStore.loadState(); return { ...emptyState(), ...remote, cards: remote.cards || {}, marks: cleanMarks(remote.marks), remarks: cleanRemarks(remote.remarks) } }
   try {
     const raw = localStorage.getItem(LS_KEY)
     if (!raw) {
@@ -48,6 +57,7 @@ async function loadState(): Promise<AppState> {
       favPageSize: data.favPageSize || 10,
       cards: data.cards || {},
       marks: cleanMarks(data.marks),
+      remarks: cleanRemarks(data.remarks),
     }
   } catch {
     return emptyState()
@@ -142,17 +152,53 @@ export default function App() {
   const [renameId, setRenameId] = useState<string | null>(null)
   const [renameVal, setRenameVal] = useState("")
 
-  const persist = useCallback(async (next: AppState) => {
+  const stateRef = useRef(state)
+  stateRef.current = state
+  const pendingSave = useRef<AppState | null>(null)
+  const saveTimer = useRef(0)
+  const saveChain = useRef(Promise.resolve())
+
+  const commit = useCallback((next: AppState, flush = false) => {
+    stateRef.current = next
     setState(next)
-    await saveState(next)
+    pendingSave.current = next
+    window.clearTimeout(saveTimer.current)
+    const write = () => {
+      const snapshot = pendingSave.current
+      if (!snapshot) return
+      pendingSave.current = null
+      saveChain.current = saveChain.current.then(() => saveState(snapshot)).then(() => undefined)
+    }
+    if (flush) write()
+    else saveTimer.current = window.setTimeout(write, 200)
+  }, [])
+
+  useEffect(() => {
+    const flush = () => {
+      if (!pendingSave.current) return
+      const snapshot = pendingSave.current
+      pendingSave.current = null
+      void saveState(snapshot)
+    }
+    window.addEventListener("beforeunload", flush)
+    return () => window.removeEventListener("beforeunload", flush)
   }, [])
 
   const setSenseMarks = useCallback((word: string, next: TextMark[]) => {
-    const marks = { ...(state.marks || {}) }
+    const prev = stateRef.current
+    const marks = { ...(prev.marks || {}) }
     if (next.length) marks[word] = next
     else delete marks[word]
-    void persist({ ...state, marks })
-  }, [persist, state])
+    commit({ ...prev, marks }, true)
+  }, [commit])
+
+  const setRemark = useCallback((word: string, text: string, flush = false) => {
+    const prev = stateRef.current
+    const remarks = { ...(prev.remarks || {}) }
+    if (text) remarks[word] = text
+    else delete remarks[word]
+    commit({ ...prev, remarks }, flush)
+  }, [commit])
 
   useEffect(() => {
     const loadWords = async () => {
@@ -198,23 +244,23 @@ export default function App() {
   }, [book, words, pageIndex, total])
 
   function patch(partial: Partial<AppState>) {
-    void persist({ ...state, ...partial })
+    commit({ ...stateRef.current, ...partial }, true)
   }
 
   function patchBook(id: string, next: Partial<Book>) {
     if (id === FAV_ID) {
       patch({
-        favCursor: next.cursor ?? state.favCursor,
-        favPageSize: next.pageSize ?? state.favPageSize,
+        favCursor: next.cursor ?? stateRef.current.favCursor,
+        favPageSize: next.pageSize ?? stateRef.current.favPageSize,
       })
       return
     }
-    patch({ books: state.books.map((b) => (b.id === id ? { ...b, ...next } : b)) })
+    patch({ books: stateRef.current.books.map((b) => (b.id === id ? { ...b, ...next } : b)) })
   }
 
   function createBook() {
     if (!words) return
-    const n = state.books.filter((b) => b.name.startsWith("单词本")).length + 1
+    const n = stateRef.current.books.filter((b) => b.name.startsWith("单词本")).length + 1
     const next: Book = {
       id: uid(),
       name: `单词本 ${n}`,
@@ -223,11 +269,11 @@ export default function App() {
       cursor: 0,
       pageSize: 10,
     }
-    patch({ books: [next, ...state.books] })
+    patch({ books: [next, ...stateRef.current.books] })
   }
 
   function removeBook(id: string) {
-    patch({ books: state.books.filter((b) => b.id !== id) })
+    patch({ books: stateRef.current.books.filter((b) => b.id !== id) })
     if (openId === id) {
       setOpenId(null)
       setMode("library")
@@ -236,8 +282,8 @@ export default function App() {
 
   function toggleFav(word: string) {
     const has = favSet.has(word)
-    const favorites = has ? state.favorites.filter((w) => w !== word) : [...state.favorites, word]
-    let favCursor = state.favCursor
+    const favorites = has ? stateRef.current.favorites.filter((w) => w !== word) : [...stateRef.current.favorites, word]
+    let favCursor = stateRef.current.favCursor
     if (has && openId === FAV_ID && book) {
       favCursor = Math.min(book.cursor, Math.max(0, favorites.length - 1))
     }
@@ -264,12 +310,9 @@ export default function App() {
   async function grade(key: RateKey) {
     const current = queue[0]
     if (!current) return
-    const stored = await rateWord(state.cards?.[current], RATE[key])
-    setState((prev) => {
-      const next = { ...prev, cards: { ...(prev.cards || {}), [current]: stored } }
-      void saveState(next)
-      return next
-    })
+    const stored = await rateWord(stateRef.current.cards?.[current], RATE[key])
+    const prev = stateRef.current
+    commit({ ...prev, cards: { ...(prev.cards || {}), [current]: stored } }, true)
     setQueue((q) => {
       const rest = q[0] === current ? q.slice(1) : q.filter((item) => item !== current)
       return soonAgain(stored) ? [...rest, current] : rest
@@ -352,6 +395,8 @@ export default function App() {
             onToggleFav={toggleFav}
             marks={state.marks || {}}
             onChangeMarks={setSenseMarks}
+            remarks={state.remarks || {}}
+            onChangeRemark={setRemark}
           />
         ) : mode === "card" ? (
           <FlipCard
@@ -371,6 +416,8 @@ export default function App() {
             onToggleFav={() => currentWord && toggleFav(currentWord.word)}
             marks={currentWord ? state.marks?.[currentWord.word] || [] : []}
             onChangeMarks={(next) => currentWord && setSenseMarks(currentWord.word, next)}
+            remark={currentWord ? state.remarks?.[currentWord.word] || "" : ""}
+            onChangeRemark={(text, flush) => currentWord && setRemark(currentWord.word, text, flush)}
           />
         ) : (
           <ReviewCard
@@ -390,6 +437,8 @@ export default function App() {
             onToggleFav={() => queue[0] && toggleFav(queue[0])}
             marks={queue[0] ? state.marks?.[queue[0]] || [] : []}
             onChangeMarks={(next) => queue[0] && setSenseMarks(queue[0], next)}
+            remark={queue[0] ? state.remarks?.[queue[0]] || "" : ""}
+            onChangeRemark={(text, flush) => queue[0] && setRemark(queue[0], text, !!flush)}
           />
         )}
       </div>
@@ -543,6 +592,8 @@ function BookView({
   onToggleFav,
   marks,
   onChangeMarks,
+  remarks,
+  onChangeRemark,
 }: {
   book: Book
   total: number
@@ -561,6 +612,8 @@ function BookView({
   onToggleFav: (word: string) => void
   marks: Record<string, TextMark[]>
   onChangeMarks: (word: string, next: TextMark[]) => void
+  remarks: Record<string, string>
+  onChangeRemark: (word: string, text: string, flush?: boolean) => void
 }) {
   const label = total === 0 ? "空" : `${pageIndex + 1} / ${pageCount} · 第 ${Math.min(book.cursor, Math.max(total - 1, 0)) + 1} / ${total}`
   return (
@@ -626,7 +679,7 @@ function BookView({
                       </div>
                     </div>
                     <div className="min-w-0 flex-1 pt-1">
-                      <WordDetail word={word} note={noteFor(word.word, handbook)} dense marks={marks[word.word] || []} onChangeMarks={(next) => onChangeMarks(word.word, next)} />
+                      <WordDetail word={word} note={noteFor(word.word, handbook)} dense marks={marks[word.word] || []} onChangeMarks={(next) => onChangeMarks(word.word, next)} remark={remarks[word.word] || ""} onChangeRemark={(text, flush) => onChangeRemark(word.word, text, flush)} />
                     </div>
                   </div>
                 </li>

@@ -1,7 +1,7 @@
 {
   "name": "shanguo-vocab",
   "private": true,
-  "version": "1.0.6",
+  "version": "1.0.11",
   "author": "Pao-LL",
   "description": "ShanGuo word book",
   "type": "module",
@@ -52,7 +52,9 @@
     ],
     "win": {
       "icon": "build/icon.ico",
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "artifactName": "ShanGuo-${version}.exe"
     },
     "nsis": {

@@ -5,6 +5,10 @@
  */
 export type TextMark = { sense: number; start: number; end: number; quote: string }
 
+/** Reserved sense ids so root and anchor marks never collide with translation senses. */
+export const SENSE_ROOT = -1
+export const SENSE_ANCHOR = -2
+
 export function isTextMark(item: unknown): item is TextMark {
   if (!item || typeof item !== "object") return false
   const mark = item as TextMark

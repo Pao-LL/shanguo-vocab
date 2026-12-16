@@ -19,6 +19,8 @@ export function FlipCard({
   onToggleFav,
   marks = [],
   onChangeMarks,
+  remark = "",
+  onChangeRemark,
 }: {
   book: Book
   index: number
@@ -33,6 +35,8 @@ export function FlipCard({
   onToggleFav: () => void
   marks?: import('./marks').TextMark[]
   onChangeMarks?: (next: import('./marks').TextMark[]) => void
+  remark?: string
+  onChangeRemark?: (text: string, flush?: boolean) => void
 }) {
   const shown = note?.word || word?.word || ""
   if (!word || total === 0) {
@@ -74,7 +78,7 @@ export function FlipCard({
           <button type="button" className="icon-btn" aria-label="美音" onClick={() => playPronunciation(shown, "us")}>美</button>
         </div>
         <div className="mt-10 pt-8 border-t border-line">
-          <WordDetail word={word} note={note} marks={marks} onChangeMarks={onChangeMarks} />
+          <WordDetail word={word} note={note} marks={marks} onChangeMarks={onChangeMarks} remark={remark} onChangeRemark={onChangeRemark} />
         </div>
         {word.sentences?.[0] ? (
           <section className="mt-8">
