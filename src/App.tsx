@@ -126,8 +126,6 @@ function Pager({
   miss,
   showSearch,
   wordLabel,
-  onPageStart,
-  onPageEnd,
   disablePrev,
   disableNext,
   onPrev,
@@ -143,8 +141,6 @@ function Pager({
   miss: boolean
   showSearch: boolean
   wordLabel: string
-  onPageStart: () => void
-  onPageEnd: () => void
   disablePrev: boolean
   disableNext: boolean
   onPrev: () => void
@@ -170,12 +166,6 @@ function Pager({
           <span className="text-sm text-mute tabular-nums">/ {pageCount}</span>
         </form>
         <span className="text-sm text-mute">{wordLabel}</span>
-        <button type="button" className="icon-btn" aria-label="本页开头" title="本页开头" onClick={onPageStart}>
-          <ArrowUpToLine size={16} />
-        </button>
-        <button type="button" className="icon-btn" aria-label="本页末尾" title="本页末尾" onClick={onPageEnd}>
-          <ArrowDownToLine size={16} />
-        </button>
         {showSearch ? (
           <form className="flex items-center" onSubmit={(e) => { e.preventDefault(); onSearch() }}>
             <input
@@ -741,8 +731,6 @@ function BookView({
       miss={miss}
       showSearch={showSearch}
       wordLabel={wordLabel}
-      onPageStart={() => goPageEdge("start")}
-      onPageEnd={() => goPageEdge("end")}
       disablePrev={pageIndex === 0}
       disableNext={pageIndex >= pageCount - 1}
       onPrev={onPrevPage}
@@ -820,6 +808,14 @@ function BookView({
             })}
           </ol>
           {pager(false)}
+          <div className="page-edge">
+            <button type="button" className="icon-btn" aria-label="本页开头" title="本页开头" onClick={() => goPageEdge("start")}>
+              <ArrowUpToLine size={18} />
+            </button>
+            <button type="button" className="icon-btn" aria-label="本页末尾" title="本页末尾" onClick={() => goPageEdge("end")}>
+              <ArrowDownToLine size={18} />
+            </button>
+          </div>
         </>
       )}
     </div>
