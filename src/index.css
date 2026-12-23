@@ -100,3 +100,5 @@ button { border: 0; background: none; font: inherit; color: inherit; }
 .page-input { width: 3.25rem; text-align: center; }
 .search-input { width: 9rem; }
 .tool-input.miss { border-color: #E11D48; }
+
+.page-list > li { scroll-margin: 12px; }

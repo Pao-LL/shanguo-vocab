@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Layers, Pencil, Plus, Repeat, Search, Star, Trash2, Volume2 } from "lucide-react"
+import { ArrowDownToLine, ArrowLeft, ArrowUpToLine, BookOpen, ChevronLeft, ChevronRight, Layers, Pencil, Plus, Repeat, Search, Star, Trash2, Volume2 } from "lucide-react"
 import type { AppState, Book, PageSize, Word } from "./types"
 import { playPronunciation } from "./audio"
 import { highlightPhrase } from "./highlight"
@@ -126,6 +126,8 @@ function Pager({
   miss,
   showSearch,
   wordLabel,
+  onPageStart,
+  onPageEnd,
   disablePrev,
   disableNext,
   onPrev,
@@ -141,6 +143,8 @@ function Pager({
   miss: boolean
   showSearch: boolean
   wordLabel: string
+  onPageStart: () => void
+  onPageEnd: () => void
   disablePrev: boolean
   disableNext: boolean
   onPrev: () => void
@@ -166,6 +170,12 @@ function Pager({
           <span className="text-sm text-mute tabular-nums">/ {pageCount}</span>
         </form>
         <span className="text-sm text-mute">{wordLabel}</span>
+        <button type="button" className="icon-btn" aria-label="本页开头" title="本页开头" onClick={onPageStart}>
+          <ArrowUpToLine size={16} />
+        </button>
+        <button type="button" className="icon-btn" aria-label="本页末尾" title="本页末尾" onClick={onPageEnd}>
+          <ArrowDownToLine size={16} />
+        </button>
         {showSearch ? (
           <form className="flex items-center" onSubmit={(e) => { e.preventDefault(); onSearch() }}>
             <input
@@ -664,6 +674,7 @@ function BookView({
   remarks: Record<string, string>
   onChangeRemark: (word: string, text: string, flush?: boolean) => void
 }) {
+  const listRef = useRef<HTMLOListElement>(null)
   const [pageDraft, setPageDraft] = useState(String(pageIndex + 1))
   const [query, setQuery] = useState("")
   const [miss, setMiss] = useState(false)
@@ -709,6 +720,14 @@ function BookView({
     onSelect(next.pos)
   }
 
+  function goPageEdge(edge: "start" | "end") {
+    if (!pageWords.length) return
+    const item = edge === "start" ? pageWords[0] : pageWords[pageWords.length - 1]
+    onSelect(item.pos)
+    const node = edge === "start" ? listRef.current?.firstElementChild : listRef.current?.lastElementChild
+    node?.scrollIntoView({ block: edge === "start" ? "start" : "end" })
+  }
+
   const wordLabel = total === 0 ? "空" : `第 ${Math.min(book.cursor, Math.max(total - 1, 0)) + 1} / ${total}`
   const pager = (showSearch: boolean) => (
     <Pager
@@ -722,6 +741,8 @@ function BookView({
       miss={miss}
       showSearch={showSearch}
       wordLabel={wordLabel}
+      onPageStart={() => goPageEdge("start")}
+      onPageEnd={() => goPageEdge("end")}
       disablePrev={pageIndex === 0}
       disableNext={pageIndex >= pageCount - 1}
       onPrev={onPrevPage}
@@ -765,7 +786,7 @@ function BookView({
       ) : (
         <>
           {pager(true)}
-          <ol className="border-t border-line">
+          <ol ref={listRef} className="page-list border-t border-line">
             {pageWords.map(({ pos, word }) => {
               const active = pos === book.cursor
               return (
