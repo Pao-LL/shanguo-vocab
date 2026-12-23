@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Layers, Pencil, Plus, Repeat, Star, Trash2, Volume2 } from "lucide-react"
+import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Layers, Pencil, Plus, Repeat, Search, Star, Trash2, Volume2 } from "lucide-react"
 import type { AppState, Book, PageSize, Word } from "./types"
 import { playPronunciation } from "./audio"
 import { highlightPhrase } from "./highlight"
@@ -116,25 +116,71 @@ function StarBtn({ on, onToggle }: { on: boolean; onToggle: () => void }) {
 }
 
 function Pager({
-  label,
+  pageDraft,
+  pageCount,
+  onPageDraft,
+  onJump,
+  query,
+  onQuery,
+  onSearch,
+  miss,
+  showSearch,
+  wordLabel,
   disablePrev,
   disableNext,
   onPrev,
   onNext,
 }: {
-  label: string
+  pageDraft: string
+  pageCount: number
+  onPageDraft: (value: string) => void
+  onJump: (value: string) => void
+  query: string
+  onQuery: (value: string) => void
+  onSearch: () => void
+  miss: boolean
+  showSearch: boolean
+  wordLabel: string
   disablePrev: boolean
   disableNext: boolean
   onPrev: () => void
   onNext: () => void
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 py-4">
       <button type="button" className="ghost-btn" onClick={onPrev} disabled={disablePrev}>
         <ChevronLeft size={18} />
         上一页
       </button>
-      <div className="text-sm text-mute">{label}</div>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); onJump(pageDraft) }}>
+          <input
+            className="tool-input page-input"
+            inputMode="numeric"
+            aria-label="页码"
+            value={pageDraft}
+            onChange={(e) => onPageDraft(e.target.value.replace(/\D/g, ""))}
+            onBlur={() => onJump(pageDraft)}
+            onKeyDown={(e) => e.stopPropagation()}
+          />
+          <span className="text-sm text-mute tabular-nums">/ {pageCount}</span>
+        </form>
+        <span className="text-sm text-mute">{wordLabel}</span>
+        {showSearch ? (
+          <form className="flex items-center" onSubmit={(e) => { e.preventDefault(); onSearch() }}>
+            <input
+              className={`tool-input search-input ${miss ? "miss" : ""}`}
+              aria-label="搜索词"
+              value={query}
+              onChange={(e) => onQuery(e.target.value)}
+              onKeyDown={(e) => e.stopPropagation()}
+            />
+            <button type="submit" className="icon-btn" aria-label="搜索">
+              <Search size={16} />
+            </button>
+          </form>
+        ) : null}
+      </div>
       <button type="button" className="ghost-btn" onClick={onNext} disabled={disableNext}>
         下一页
         <ChevronRight size={18} />
@@ -393,6 +439,7 @@ export default function App() {
             onNextPage={() => goCursor(Math.min(total - 1, (pageIndex + 1) * book.pageSize))}
             onSelect={(pos) => goCursor(pos)}
             onToggleFav={toggleFav}
+            words={words}
             marks={state.marks || {}}
             onChangeMarks={setSenseMarks}
             remarks={state.remarks || {}}
@@ -590,6 +637,7 @@ function BookView({
   onNextPage,
   onSelect,
   onToggleFav,
+  words,
   marks,
   onChangeMarks,
   remarks,
@@ -610,12 +658,76 @@ function BookView({
   onNextPage: () => void
   onSelect: (pos: number) => void
   onToggleFav: (word: string) => void
+  words: Word[]
   marks: Record<string, TextMark[]>
   onChangeMarks: (word: string, next: TextMark[]) => void
   remarks: Record<string, string>
   onChangeRemark: (word: string, text: string, flush?: boolean) => void
 }) {
-  const label = total === 0 ? "空" : `${pageIndex + 1} / ${pageCount} · 第 ${Math.min(book.cursor, Math.max(total - 1, 0)) + 1} / ${total}`
+  const [pageDraft, setPageDraft] = useState(String(pageIndex + 1))
+  const [query, setQuery] = useState("")
+  const [miss, setMiss] = useState(false)
+  useEffect(() => {
+    setPageDraft(String(pageIndex + 1))
+  }, [pageIndex, book.id])
+  useEffect(() => {
+    setQuery("")
+    setMiss(false)
+  }, [book.id])
+
+  function jumpPage(raw: string) {
+    const n = Number.parseInt(raw, 10)
+    if (!Number.isFinite(n)) {
+      setPageDraft(String(pageIndex + 1))
+      return
+    }
+    const page = Math.min(pageCount, Math.max(1, n))
+    setPageDraft(String(page))
+    onSelect((page - 1) * book.pageSize)
+  }
+
+  function searchWord() {
+    const q = query.trim().toLowerCase()
+    if (!q) return
+    const hits = book.order.flatMap((idx, pos) => {
+      const word = words[idx]
+      if (!word) return []
+      const shown = headword(word.word, handbook).toLowerCase()
+      const raw = word.word.toLowerCase()
+      const rank = shown === q || raw === q ? 0 : shown.startsWith(q) || raw.startsWith(q) ? 1 : shown.includes(q) || raw.includes(q) ? 2 : 3
+      return rank < 3 ? [{ pos, rank }] : []
+    })
+    if (!hits.length) {
+      setMiss(true)
+      return
+    }
+    setMiss(false)
+    hits.sort((a, b) => a.rank - b.rank || a.pos - b.pos)
+    const best = hits[0].rank
+    const pool = hits.filter((hit) => hit.rank === best)
+    const next = pool.find((hit) => hit.pos > book.cursor) || pool[0]
+    onSelect(next.pos)
+  }
+
+  const wordLabel = total === 0 ? "空" : `第 ${Math.min(book.cursor, Math.max(total - 1, 0)) + 1} / ${total}`
+  const pager = (showSearch: boolean) => (
+    <Pager
+      pageDraft={pageDraft}
+      pageCount={pageCount}
+      onPageDraft={setPageDraft}
+      onJump={jumpPage}
+      query={query}
+      onQuery={(value) => { setQuery(value); setMiss(false) }}
+      onSearch={searchWord}
+      miss={miss}
+      showSearch={showSearch}
+      wordLabel={wordLabel}
+      disablePrev={pageIndex === 0}
+      disableNext={pageIndex >= pageCount - 1}
+      onPrev={onPrevPage}
+      onNext={onNextPage}
+    />
+  )
   return (
     <div>
       <header className="flex flex-wrap items-center gap-3 pb-6 border-b border-line">
@@ -652,7 +764,7 @@ function BookView({
         <div className="py-24 text-center text-mute">还没有收藏</div>
       ) : (
         <>
-          <Pager label={label} disablePrev={pageIndex === 0} disableNext={pageIndex >= pageCount - 1} onPrev={onPrevPage} onNext={onNextPage} />
+          {pager(true)}
           <ol className="border-t border-line">
             {pageWords.map(({ pos, word }) => {
               const active = pos === book.cursor
@@ -686,7 +798,7 @@ function BookView({
               )
             })}
           </ol>
-          <Pager label={label} disablePrev={pageIndex === 0} disableNext={pageIndex >= pageCount - 1} onPrev={onPrevPage} onNext={onNextPage} />
+          {pager(false)}
         </>
       )}
     </div>

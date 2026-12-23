@@ -85,3 +85,18 @@ button { border: 0; background: none; font: inherit; color: inherit; }
 .remark-label { margin-right: 0.4em; color: #5B6570; }
 .remark-text { color: #111318; background: #ffe566; border-radius: 2px; outline: none; caret-color: #111318; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .remark-text:empty { background: transparent; padding-right: 0.6em; }
+
+.tool-input {
+  height: 36px;
+  border: 1px solid #D5DEE3;
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: #111318;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 14px;
+}
+.tool-input:focus { border-color: #2DD4BF; outline: none; }
+.page-input { width: 3.25rem; text-align: center; }
+.search-input { width: 9rem; }
+.tool-input.miss { border-color: #E11D48; }
